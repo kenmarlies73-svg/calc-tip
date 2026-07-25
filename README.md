@@ -1,6 +1,6 @@
 # calc-tip
 Restaurant Bill &amp; Tip Calculator
-Restaurant Bill & Tip Calculator (v5o) — User Guide & Quick Reference
+Restaurant Bill & Tip Calculator (v5p) — User Guide & Quick Reference
 Welcome to your offline-first, group-optimized billing workspace. This guide explains how to use the calculator's advanced rounding engines, custom shortcuts, and server protection guardrails.
 
 🚀 Quick Start Guide
