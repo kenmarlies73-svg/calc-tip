@@ -12,7 +12,7 @@
         (function() {
             // EDIT ONLY THESE TWO VARIABLES FOR ALL FUTURE UPDATES
             const CONFIG_NAME = "Calc-TIP";
-            const CONFIG_VERSION = "v5p";
+            const CONFIG_VERSION = "v5q";
 
             // Expose globally so the rest of the application can use them independently
             window.APP_NAME = CONFIG_NAME;
@@ -643,45 +643,54 @@
 <!-- MINI CALCULATOR MODAL OVERLAY -->
 <div id="miniCalcModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:3000; justify-content:center; align-items:center; backdrop-filter:blur(4px);">
     <div style="background:var(--bg-card); padding:24px; border-radius:12px; width:340px; border:1px solid var(--border-color); box-shadow:var(--shadow);">
-        <!-- Dual Display Screen: Live Formula Input & Sub-Total Preview -->
+        <!-- Dual Display Screen: Live Formula Input & Sub-Total Preview + Memory indicator -->
         <div style="margin-bottom:16px; border-radius:var(--radius-inner); background-color:var(--bg-results); border:1px solid var(--border-color); padding:10px; display:flex; flex-direction:column; gap:4px;">
-            <input id="calcDisplay" readonly style="width:100%; font-size:24px; text-align:right; font-family:monospace; background:transparent; border:none; color:var(--text-primary); outline:none; padding:0;" value="0">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span id="calcMemIndicator" style="font-size:12px; font-weight:700; color:var(--brand-primary); min-width:1.5em; visibility:hidden;">M</span>
+                <input id="calcDisplay" readonly style="width:100%; font-size:24px; text-align:right; font-family:monospace; background:transparent; border:none; color:var(--text-primary); outline:none; padding:0;" value="0">
+            </div>
             <div id="calcPreview" style="font-size:14px; text-align:right; font-family:monospace; color:var(--text-muted); min-height:1.2em; word-break:break-all;"></div>
         </div>
         
-        <!-- Expanded Android-Style 6-Row Calculator Keypad Grid -->
+        <!-- Expanded Android-Style Calculator Keypad Grid (with Memory) -->
         <div class="mini-calc-grid" style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px;">
-            <!-- Row 1: Helpers & Backspace -->
+            <!-- Row 1: Memory -->
+            <button class="op-btn" style="background-color:var(--bg-secondary); color:var(--text-primary);" onclick="calcMemoryClear()" title="Memory Clear">MC</button>
+            <button class="op-btn" style="background-color:var(--bg-secondary); color:var(--text-primary);" onclick="calcMemoryRecall()" title="Memory Recall">MR</button>
+            <button class="op-btn" style="background-color:var(--bg-secondary); color:var(--text-primary);" onclick="calcMemoryAdd()" title="Memory Add">M+</button>
+            <button class="op-btn" style="background-color:var(--bg-secondary); color:var(--text-primary);" onclick="calcMemorySubtract()" title="Memory Subtract">M−</button>
+            
+            <!-- Row 2: Helpers & Backspace -->
             <button class="op-btn" style="background-color:var(--bg-secondary); color:var(--text-primary);" onclick="calcInput('(')">(</button>
             <button class="op-btn" style="background-color:var(--bg-secondary); color:var(--text-primary);" onclick="calcInput(')')">)</button>
             <button class="op-btn" style="background-color:var(--bg-secondary); color:var(--text-primary);" onclick="calcInput('%')">%</button>
             <button class="op-btn" style="background-color:var(--bg-secondary); color:var(--brand-danger);" onclick="calcBackspace()">⌫</button>
             
-            <!-- Row 2 -->
+            <!-- Row 3 -->
             <button onclick="calcInput('7')">7</button>
             <button onclick="calcInput('8')">8</button>
             <button onclick="calcInput('9')">9</button>
             <button class="op-btn" onclick="calcInput('/')">/</button>
             
-            <!-- Row 3 -->
+            <!-- Row 4 -->
             <button onclick="calcInput('4')">4</button>
             <button onclick="calcInput('5')">5</button>
             <button onclick="calcInput('6')">6</button>
             <button class="op-btn" onclick="calcInput('*')">*</button>
             
-            <!-- Row 4 -->
+            <!-- Row 5 -->
             <button onclick="calcInput('1')">1</button>
             <button onclick="calcInput('2')">2</button>
             <button onclick="calcInput('3')">3</button>
             <button class="op-btn" onclick="calcInput('-')">-</button>
             
-            <!-- Row 5 -->
+            <!-- Row 6 -->
             <button onclick="calcInput('0')">0</button>
             <button onclick="calcInput('.')">.</button>
             <button class="op-btn" style="background-color:var(--brand-danger); color:white;" onclick="calcClear()">C</button>
             <button class="op-btn" onclick="calcInput('+')">+</button>
             
-            <!-- Row 6: Wide Equal Button Layout Block -->
+            <!-- Row 7: Wide Equal Button -->
             <button class="op-btn" style="grid-column: span 4; background-color:var(--brand-primary); color:white; padding:12px;" onclick="calcEquals()">=</button>
         </div>
         
@@ -1019,8 +1028,47 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 
-    // 2. INTEGRATED MINI CALCULATOR FORMULA ENGINE (v5h Overhaul)
+    // 2. INTEGRATED MINI CALCULATOR FORMULA ENGINE (v5h Overhaul + v5q Memory)
     let isFreshLoad = false; // Tracks if preloaded text should be overwritten on first keystroke
+    let calcMemory = 0;      // Persistent memory register (survives close/open until MC or page reload)
+
+    function updateMemIndicator() {
+        const ind = document.getElementById('calcMemIndicator');
+        if (ind) ind.style.visibility = (calcMemory !== 0) ? 'visible' : 'hidden';
+    }
+
+    window.calcMemoryClear = function() {
+        calcMemory = 0;
+        updateMemIndicator();
+    };
+
+    window.calcMemoryRecall = function() {
+        const display = document.getElementById('calcDisplay');
+        display.value = calcMemory.toString();
+        isFreshLoad = true;
+        document.getElementById('calcPreview').textContent = '';
+        updateMemIndicator();
+    };
+
+    window.calcMemoryAdd = function() {
+        const display = document.getElementById('calcDisplay');
+        const val = parseFloat(evaluateExpression(display.value));
+        if (Number.isFinite(val)) {
+            calcMemory += val;
+            isFreshLoad = true; // next digit starts fresh after memory op
+        }
+        updateMemIndicator();
+    };
+
+    window.calcMemorySubtract = function() {
+        const display = document.getElementById('calcDisplay');
+        const val = parseFloat(evaluateExpression(display.value));
+        if (Number.isFinite(val)) {
+            calcMemory -= val;
+            isFreshLoad = true;
+        }
+        updateMemIndicator();
+    };
 
     window.openMiniCalc = function() {
         const modal = document.getElementById('miniCalcModal');
@@ -1043,6 +1091,7 @@ document.addEventListener("DOMContentLoaded", function() {
         }
         // Focus display so keyboard works immediately
         display.focus();
+        updateMemIndicator();
     };
 
     window.closeMiniCalc = function() {
