@@ -12,7 +12,7 @@
         (function() {
             // EDIT ONLY THESE TWO VARIABLES FOR ALL FUTURE UPDATES
             const CONFIG_NAME = "Calc-TIP";
-            const CONFIG_VERSION = "v5o";
+            const CONFIG_VERSION = "v5p";
 
             // Expose globally so the rest of the application can use them independently
             window.APP_NAME = CONFIG_NAME;
@@ -485,11 +485,11 @@
             <div style="display: flex; gap: 8px;">
                 <div class="input-wrapper" style="flex: 1;">
                     <span class="prefix" aria-hidden="true">$</span>
-                    <input type="text" id="mealCost" class="has-prefix" placeholder="0.00 or 45.5 12.75 -8" aria-required="true" onblur="autoSumMealCost()">
+                    <input type="text" id="mealCost" class="has-prefix" placeholder="0.00 or 15 5 8 - 3" aria-required="true" onblur="autoSumMealCost()">
                 </div>
                 <button class="btn-shortcut" onclick="openMiniCalc()" style="margin-top: 0; padding: 0 16px; font-weight: bold; flex: none; background-color: var(--brand-primary); color: white; border-color: var(--brand-primary-hover);">CALC</button>
             </div>
-            <small class="hint">Tip: Enter multiple amounts separated by spaces (e.g. 45.50 12.75 -8). Use CALC button for arithmetic.</small>
+            <small class="hint">Tip: Multiple amounts OK (spaces, +, -, commas, semicolons). Signs may have spaces (e.g. 15 5 8 - 3 → 25). CALC for full arithmetic.</small>
         </div>
 
         <!-- Custom Input Component Group: Credit Card Surcharge Rate -->
@@ -844,13 +844,33 @@ document.addEventListener("DOMContentLoaded", function() {
         showToast("Calculator workspace completely reset.");
     };
 
-    // Space-Separated Value Text Arithmetic Parser Matrix
+    // Reusable meal-cost expression parser (handles spaces around signs, + - , ; separators, decimals, $)
+    window.parseMealExpression = function(text) {
+        if (!text || typeof text !== 'string') return 0;
+        // Strip currency symbols; treat commas & semicolons as separators; collapse whitespace
+        let s = text
+            .replace(/\$/g, '')
+            .replace(/[,;]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        if (!s) return 0;
+        // Capture optional sign + optional spaces + number (so "- 3" becomes a negative token)
+        const tokens = s.match(/([+-]?\s*\d*\.?\d+)/g) || [];
+        let sum = 0;
+        for (const tok of tokens) {
+            const cleaned = tok.replace(/\s+/g, ''); // "- 3" → "-3"
+            const num = parseFloat(cleaned);
+            if (!isNaN(num)) sum += num;
+        }
+        return sum;
+    };
+
+    // Auto-sum meal cost field on blur (or via CALC preload)
     window.autoSumMealCost = function() {
         const text = mealCostInput.value.trim();
         if (!text) return;
-        const numbers = text.match(/-?\d*\.?\d+/g) || [];
-        const sum = numbers.reduce((acc, num) => acc + parseFloat(num), 0);
-        mealCostInput.value = sum > 0 ? sum.toFixed(2) : '';
+        const sum = parseMealExpression(text);
+        mealCostInput.value = Number.isFinite(sum) ? sum.toFixed(2) : '';
         calculateBill();
     };
 
@@ -1011,15 +1031,18 @@ document.addEventListener("DOMContentLoaded", function() {
         modal.style.display = 'flex';
         preview.textContent = '';
         
-        // Item 1 Fix: Preload existing meal cost if it exists, otherwise default to zero
-        if (currentMeal && !isNaN(parseFloat(currentMeal))) {
-            display.value = parseFloat(currentMeal).toString();
-            isFreshLoad = true; // Flag that the next key may trigger an overwrite
+        // Preload evaluated meal expression (supports multi-value / signed input)
+        const evaluated = parseMealExpression(currentMeal);
+        if (currentMeal && Number.isFinite(evaluated)) {
+            display.value = evaluated.toString();
+            isFreshLoad = true; // next non-operator key overwrites
             runLivePreview(display.value);
         } else {
             display.value = '0';
             isFreshLoad = false;
         }
+        // Focus display so keyboard works immediately
+        display.focus();
     };
 
     window.closeMiniCalc = function() {
@@ -1082,9 +1105,10 @@ document.addEventListener("DOMContentLoaded", function() {
     window.calcAccept = function() {
         const display = document.getElementById('calcDisplay');
         const totalValue = evaluateExpression(display.value);
+        const num = parseFloat(totalValue);
         
-        // Inject finalized arithmetic output back into the primary layout fields
-        mealCostInput.value = totalValue;
+        // Always write a clean two-decimal currency value into the meal-cost field
+        mealCostInput.value = Number.isFinite(num) ? num.toFixed(2) : '';
         
         // Fire the core application recalculation sequence engine hooks
         if (typeof calculateBill === 'function') {
@@ -1144,11 +1168,37 @@ document.addEventListener("DOMContentLoaded", function() {
     }
     function closeModal() { helpModal.style.display = 'none'; helpModal.setAttribute('aria-hidden', 'true'); document.body.style.overflow = ''; }
 
-    // Macro Hotkey Window Command Matrix Monitoring
+    // Macro Hotkey Window Command Matrix Monitoring + Mini-Calc keyboard support
     window.addEventListener('keydown', (e) => {
+        // Global app shortcuts
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveToHistory(); }
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); window.clearMainForm(); }
-        if (e.key === 'Escape' && helpModal.style.display === 'flex') closeModal();
+        if (e.key === 'Escape' && helpModal.style.display === 'flex') { closeModal(); return; }
+
+        // Mini-calculator keyboard (only when modal is open; mouse behavior unchanged)
+        const miniModal = document.getElementById('miniCalcModal');
+        if (miniModal && miniModal.style.display === 'flex') {
+            const key = e.key;
+            // Digits
+            if (/^[0-9]$/.test(key)) { e.preventDefault(); calcInput(key); return; }
+            // Decimal
+            if (key === '.' || key === ',') { e.preventDefault(); calcInput('.'); return; }
+            // Operators
+            if (key === '+') { e.preventDefault(); calcInput('+'); return; }
+            if (key === '-') { e.preventDefault(); calcInput('-'); return; }
+            if (key === '*' || key === 'x' || key === 'X') { e.preventDefault(); calcInput('*'); return; }
+            if (key === '/') { e.preventDefault(); calcInput('/'); return; }
+            if (key === '%') { e.preventDefault(); calcInput('%'); return; }
+            // Parentheses
+            if (key === '(') { e.preventDefault(); calcInput('('); return; }
+            if (key === ')') { e.preventDefault(); calcInput(')'); return; }
+            // Backspace
+            if (key === 'Backspace') { e.preventDefault(); calcBackspace(); return; }
+            // Enter → evaluate
+            if (key === 'Enter' || key === '=') { e.preventDefault(); calcEquals(); return; }
+            // Escape → close
+            if (key === 'Escape') { e.preventDefault(); closeMiniCalc(); return; }
+        }
     });
 
     // Device Palette Theme Management Configuration Core
