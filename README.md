@@ -1,11 +1,14 @@
 # calc-tip
 Restaurant Bill &amp; Tip Calculator
-Restaurant Bill & Tip Calculator (v5p) — User Guide & Quick Reference
+Restaurant Bill & Tip Calculator (v5q) — User Guide & Quick Reference
 Welcome to your offline-first, group-optimized billing workspace. This guide explains how to use the calculator's advanced rounding engines, custom shortcuts, and server protection guardrails.
 
 🚀 Quick Start Guide
 Open the App using this URL:  https://kenmarlies.github.io/calc-tip/
 Enter the Meal Cost: Type the base receipt subtotal (Meal + Tax) into the Meal Cost box.
+The Meal Cost Input field can handle simple additon or substraction (45.25 5 - 10 ==> 40.25)
+or use the Pop-Up Calculator for more complex Meal Cost calculations. Memory, (), %, etc
+Calculator can use the on-screen keyboard or actual PC keypad/#'s.
 Set the Rates: Adjust your credit card fee and target tip using the quick-select percentage buttons.
 Split the Bill (Optional): Change the Number of People field to instantly divide the total.
 Log & Clear: Click Save History to log the receipt to your sidebar, 
